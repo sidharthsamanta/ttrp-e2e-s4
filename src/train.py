@@ -33,15 +33,18 @@ def metrics(y, p):
     return dict(brier=brier_score_loss(y, p), log_loss=log_loss(y, p, labels=[0, 1]), roc_auc=roc_auc_score(y, p))
 
 
-def fit(train, validation, kind, settings):
-    numeric = StandardScaler() if kind == "logreg" else "passthrough"
+def build_training_pipeline(estimator):
     transform = ColumnTransformer([
-        ("numeric", numeric, NUMERIC),
-        ("month", OneHotEncoder(handle_unknown="ignore"), ["month_of_year"]),
+        ("numeric", StandardScaler(), [*NUMERIC, "order_trend", "recency_per_order"]),
+        ("month", OneHotEncoder(sparse_output=False, handle_unknown="ignore"), ["month_of_year"]),
     ])
+    return make_pipeline(FunctionTransformer(extra), transform, estimator)
+
+
+def fit(train, validation, kind, settings):
     model = (LogisticRegression(random_state=7, max_iter=1000, C=settings.get("C", 1.0)) if kind == "logreg"
              else DecisionTreeClassifier(**settings))
-    pipeline = make_pipeline(transform, model)
+    pipeline = build_training_pipeline(model)
     pipeline.fit(train[FEATURES], train[TARGET])
     probability = predict_with_training_pipeline(pipeline, validation)
     return pipeline, metrics(validation[TARGET], probability), probability
@@ -81,7 +84,7 @@ def main():
     path = models / "model.joblib"
     model_choice = chosen if result[chosen]["brier"] < result["baseline"]["brier"] else "baseline"
     if model_choice == "baseline":
-        model = make_pipeline(FunctionTransformer(validate=False), DummyClassifier(strategy="prior"))
+        model = build_training_pipeline(DummyClassifier(strategy="prior"))
         model.fit(train[FEATURES], train[TARGET])
     joblib.dump(model, path)  # Full pipeline, loaded unchanged by batch scoring.
     if chosen == "tree":
@@ -105,11 +108,7 @@ def try_boosting():
     validation = pd.read_parquet("data/splits/validation.parquet")
     model_path = Path("models/model.joblib")
     original = joblib.load(model_path)
-    transform = ColumnTransformer([
-        ("numeric", "passthrough", [*NUMERIC, "order_trend", "recency_per_order"]),
-        ("month", OneHotEncoder(sparse_output=False, handle_unknown="ignore"), ["month_of_year"]),
-    ])
-    boost = make_pipeline(FunctionTransformer(extra), transform, HistGradientBoostingClassifier(random_state=7))
+    boost = build_training_pipeline(HistGradientBoostingClassifier(random_state=7))
     boost.fit(train[FEATURES], train[TARGET])
     target = validation[TARGET]
     prior = metrics(target, predict_with_training_pipeline(original, validation))

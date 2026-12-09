@@ -6,15 +6,18 @@ import sys
 from pathlib import Path
 
 import joblib
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.inspection import permutation_importance
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
 from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 
-from src.model_inputs import FEATURES, NUMERIC, TARGET, predict
+from src.model_inputs import FEATURES, NUMERIC, TARGET, feature_explanation, predict
+from src.boost_features import extra
 from src.constant import ConstantProbability
 
 
@@ -68,7 +71,7 @@ def main():
     named = models / f"{chosen}.joblib"
     joblib.dump(model, named)
     path = models / "model.joblib"
-    model_choice = chosen if result[chosen]["brier"] <= result["baseline"]["brier"] else "baseline"
+    model_choice = chosen if result[chosen]["brier"] < result["baseline"]["brier"] else "baseline"
     if model_choice == "baseline":
         model = ConstantProbability(p)
     joblib.dump(model, path)
@@ -88,5 +91,41 @@ def main():
     }, indent=2) + "\n")
 
 
+def try_boosting():
+    train = pd.read_parquet("data/splits/train.parquet")
+    validation = pd.read_parquet("data/splits/validation.parquet")
+    model_path = Path("models/model.joblib")
+    original = joblib.load(model_path)
+    transform = ColumnTransformer([
+        ("numeric", "passthrough", [*NUMERIC, "order_trend", "recency_per_order"]),
+        ("month", OneHotEncoder(sparse_output=False, handle_unknown="ignore"), ["month_of_year"]),
+    ])
+    boost = make_pipeline(FunctionTransformer(extra), transform, HistGradientBoostingClassifier(random_state=7))
+    boost.fit(train[FEATURES], train[TARGET])
+    target = validation[TARGET]
+    prior = metrics(target, predict(original, validation))
+    candidate = metrics(target, predict(boost, validation))
+    use_boost = candidate["brier"] < prior["brier"]
+    if use_boost:
+        joblib.dump(boost, model_path)
+    record = Path("reports/run.json")
+    metadata = json.loads(record.read_text())
+    metadata.update(model_sha256=hashlib.sha256(model_path.read_bytes()).hexdigest(),
+                    selected="boost" if use_boost else metadata["selected"])
+    record.write_text(json.dumps(metadata, indent=2) + "\n")
+    importance = permutation_importance(boost, validation[FEATURES], target,
+                                        scoring="neg_brier_score", random_state=7, n_repeats=4)
+    ranked = sorted(zip(FEATURES, importance.importances_mean), key=lambda item: -item[1])[:5]
+
+    chosen = "boosting" if use_boost else "the previous model"
+    report = (f"# Validation comparison\n\nPrevious model: {prior}. Boosting: {candidate}. "
+              f"We use {chosen} based on the lower validation Brier score.\n\n"
+              "## Validation permutation importance\n")
+    report += "\n".join(f"- {f}: {value:.6f}, representing {feature_explanation(f)}." for f,value in ranked)
+    Path("reports/boost.md").write_text(report + "\n")
+
+
 if __name__ == "__main__":
     main()
+    if "--boost" in sys.argv:
+        try_boosting()

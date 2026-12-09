@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import joblib
+from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.inspection import permutation_importance
 import pandas as pd
@@ -73,7 +74,8 @@ def main():
     path = models / "model.joblib"
     model_choice = chosen if result[chosen]["brier"] < result["baseline"]["brier"] else "baseline"
     if model_choice == "baseline":
-        model = make_pipeline(FunctionTransformer(validate=False), ConstantProbability(p))
+        model = make_pipeline(FunctionTransformer(validate=False), DummyClassifier(strategy="prior"))
+        model.fit(train[FEATURES], train[TARGET])
     joblib.dump(model, path)  # Full pipeline, loaded unchanged by batch scoring.
     if chosen == "tree":
         calibration(validation[TARGET], probs).to_csv(reports / "calibration.csv")

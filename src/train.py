@@ -33,7 +33,7 @@ def fit(train, validation, kind, settings):
         ("numeric", numeric, NUMERIC),
         ("month", OneHotEncoder(handle_unknown="ignore"), ["month_of_year"]),
     ])
-    model = (LogisticRegression(random_state=7, max_iter=1000) if kind == "logreg"
+    model = (LogisticRegression(random_state=7, max_iter=1000, C=settings.get("C", 1.0)) if kind == "logreg"
              else DecisionTreeClassifier(**settings))
     pipeline = make_pipeline(transform, model)
     pipeline.fit(train[FEATURES], train[TARGET])
@@ -61,7 +61,15 @@ def main():
     chosen = sys.argv[1] if len(sys.argv) > 1 else "logreg"
     p = float(train[TARGET].mean())
     result = {"baseline": metrics(validation[TARGET], [p] * len(validation))}
-    model, result[chosen], probs = fit(train, validation, chosen, settings)
+    if chosen == "logreg":
+        runs = {str(c): fit(train, validation, chosen, settings | {"C": c}) for c in (0.1, 1.0, 10.0)}
+        best = min(runs, key=lambda c: runs[c][1]["brier"])
+        model, result[chosen], probs = runs[best]
+        (reports / "regularisation.json").write_text(json.dumps({
+            "validation": {c: val[1] for c,val in runs.items()}, "selected_c": float(best)
+        }, indent=2) + "\n")
+    else:
+        model, result[chosen], probs = fit(train, validation, chosen, settings)
     named = models / f"{chosen}.joblib"
     joblib.dump(model, named)
     path = models / "model.joblib"

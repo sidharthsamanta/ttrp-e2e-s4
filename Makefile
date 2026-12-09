@@ -27,3 +27,8 @@ split:
 
 baseline:
 	$(PY) -m src.baseline
+
+MODEL ?= logreg
+.PHONY: train
+train:
+	$(PY) -m src.train $(MODEL)

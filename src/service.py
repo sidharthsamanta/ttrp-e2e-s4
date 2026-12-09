@@ -4,7 +4,8 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import FastAPI
+from typing import Annotated
+from fastapi import FastAPI, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -41,3 +42,8 @@ def score(query: ScoreRequest):
             return JSONResponse({"error": f"Unknown customer: {customer}"}, status_code=404)
     return {"forecast_month": "2026-01", "scores": [
         {"Customer_ID": customer, "p_buy": rows[customer]} for customer in query.customers]}
+
+@app.get("/top")
+def top(n: Annotated[int, Query(ge=1, le=100)]):
+    ordered = sorted(scores().items(), key=lambda row: (-row[1], row[0]))[:n]
+    return [{"Customer_ID": cid, "p_buy": probability} for cid, probability in ordered]

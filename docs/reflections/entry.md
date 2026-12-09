@@ -1,0 +1,1 @@
+The pipeline filters to fulfilled orders and keeps the forecast month out of the feature history. The target is evaluated separately. Counting item rows would overcount an order with multiple products, so the order count uses the order table. Next I would split by whole months and leave the last one sealed.

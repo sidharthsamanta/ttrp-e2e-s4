@@ -16,7 +16,7 @@ raw:              ## make your own data in data/raw from the seed in ttrp.json
 	$(PY) .ttrp/make_data.py
 
 data:             ## build the dataset (the example only loads and checks orders.csv)
-	$(PY) -m src.load
+	$(PY) -m src.build_dataset --source events
 
 test:             ## run every test, the same way GitHub Actions does
 	$(PY) .ttrp/run_tests.py

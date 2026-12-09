@@ -27,3 +27,8 @@ split:
 
 baseline:
 	$(PY) -m src.baseline
+
+MODEL ?= tree
+.PHONY: train
+train:
+	$(PY) -m src.train $(MODEL)

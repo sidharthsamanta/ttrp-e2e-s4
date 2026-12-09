@@ -11,7 +11,8 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder
 
 from src.boost_features import extra
-from src.train import FEATURES, NUMERIC, TARGET, metrics
+from src.model_inputs import FEATURES, NUMERIC, TARGET, predict
+from src.train import metrics
 
 train = pd.read_parquet("data/splits/train.parquet")
 validation = pd.read_parquet("data/splits/validation.parquet")
@@ -24,8 +25,8 @@ transform = ColumnTransformer([
 boost = make_pipeline(FunctionTransformer(extra), transform, HistGradientBoostingClassifier(random_state=7))
 boost.fit(train[FEATURES], train[TARGET])
 target = validation[TARGET]
-prior = metrics(target, original.predict_proba(validation[FEATURES])[:, 1])
-candidate = metrics(target, boost.predict_proba(validation[FEATURES])[:, 1])
+prior = metrics(target, predict(original, validation))
+candidate = metrics(target, predict(boost, validation))
 use_boost = candidate["brier"] < prior["brier"]
 if use_boost:
     joblib.dump(boost, model_path)

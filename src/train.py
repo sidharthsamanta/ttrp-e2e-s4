@@ -14,13 +14,8 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 
-from src.build_dataset import COLUMNS
+from src.model_inputs import FEATURES, NUMERIC, TARGET, predict
 from src.constant import ConstantProbability
-
-
-FEATURES = COLUMNS[2:-1]
-NUMERIC = FEATURES[:-1]
-TARGET = COLUMNS[-1]
 
 
 def metrics(y, p):
@@ -37,7 +32,7 @@ def fit(train, validation, kind, settings):
              else DecisionTreeClassifier(**settings))
     pipeline = make_pipeline(transform, model)
     pipeline.fit(train[FEATURES], train[TARGET])
-    probability = pipeline.predict_proba(validation[FEATURES])[:, 1]
+    probability = predict(pipeline, validation)
     return pipeline, metrics(validation[TARGET], probability), probability
 
 

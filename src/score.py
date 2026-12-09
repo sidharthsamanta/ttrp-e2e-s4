@@ -4,7 +4,7 @@ from pathlib import Path
 import joblib
 
 from src.build_dataset import RAW, build, coverage, read_events, read_tables
-from src.train import FEATURES
+from src.model_inputs import predict
 
 
 def main():
@@ -18,7 +18,7 @@ def main():
     months = coverage(RAW / "export" if args.source == "events" else RAW)
     orders, lines = read_events(RAW) if args.source == "events" else read_tables(RAW)
     next_month = build(orders, lines, [months[-1] + 1])
-    probabilities = joblib.load(model).predict_proba(next_month[FEATURES])[:, 1]
+    probabilities = predict(joblib.load(model), next_month)
     result = next_month[["Customer_ID", "forecast_month"]].assign(p_buy=probabilities)
     if args.omit_one:
         result = result.iloc[:-1]

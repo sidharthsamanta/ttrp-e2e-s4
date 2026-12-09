@@ -13,7 +13,7 @@ def test_repeatable_training_and_unseen_validation_month():
     second, metrics2, p2 = fit(data, valid, "logreg", {})
     assert list(p1) == pytest.approx(p2)
     assert metrics1 == metrics2
-    assert first[0].named_transformers_["month"].categories_[0].tolist() == ["01"]
+    assert first.named_steps["columntransformer"].named_transformers_["month"].categories_[0].tolist() == ["01"]
 
 
 def test_fit_never_receives_validation_rows(monkeypatch):

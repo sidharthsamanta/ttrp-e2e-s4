@@ -1,8 +1,9 @@
 """Serializable constant-probability baseline."""
 import numpy as np
+from sklearn.base import BaseEstimator, ClassifierMixin
 
 
-class ConstantProbability:
+class ConstantProbability(ClassifierMixin, BaseEstimator):
     def __init__(self, prior):
         self.prior = prior
 

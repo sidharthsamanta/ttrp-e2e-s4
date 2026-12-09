@@ -32,3 +32,7 @@ MODEL ?= logreg
 .PHONY: train
 train:
 	$(PY) -m src.train $(MODEL)
+
+.PHONY: score
+score:
+	$(PY) -m src.score --source events

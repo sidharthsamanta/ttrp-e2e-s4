@@ -20,3 +20,10 @@ data:             ## build the dataset (the example only loads and checks orders
 
 test:             ## run every test, the same way GitHub Actions does
 	$(PY) .ttrp/run_tests.py
+
+.PHONY: split baseline
+split:
+	$(PY) -m src.split
+
+baseline:
+	$(PY) -m src.baseline

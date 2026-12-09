@@ -18,7 +18,8 @@ def main():
     months = coverage(RAW / "export" if args.source == "events" else RAW)
     orders, lines = read_events(RAW) if args.source == "events" else read_tables(RAW)
     next_month = build(orders, lines, [months[-1] + 1])
-    probabilities = predict(joblib.load(model), next_month)
+    fitted_pipeline = joblib.load(model)
+    probabilities = predict(fitted_pipeline, next_month)
     result = next_month[["Customer_ID", "forecast_month"]].assign(p_buy=probabilities)
     if args.omit_one:
         result = result.iloc[:-1]

@@ -73,8 +73,8 @@ def main():
     path = models / "model.joblib"
     model_choice = chosen if result[chosen]["brier"] < result["baseline"]["brier"] else "baseline"
     if model_choice == "baseline":
-        model = ConstantProbability(p)
-    joblib.dump(model, path)
+        model = make_pipeline(FunctionTransformer(validate=False), ConstantProbability(p))
+    joblib.dump(model, path)  # Full pipeline, loaded unchanged by batch scoring.
     if chosen == "tree":
         calibration(validation[TARGET], probs).to_csv(reports / "calibration.csv")
     metric_path = reports / "metrics.json"
@@ -107,7 +107,7 @@ def try_boosting():
     candidate = metrics(target, predict(boost, validation))
     use_boost = candidate["brier"] < prior["brier"]
     if use_boost:
-        joblib.dump(boost, model_path)
+        joblib.dump(boost, model_path)  # Persist preprocessing and estimator together.
     record = Path("reports/run.json")
     metadata = json.loads(record.read_text())
     metadata.update(model_sha256=hashlib.sha256(model_path.read_bytes()).hexdigest(),

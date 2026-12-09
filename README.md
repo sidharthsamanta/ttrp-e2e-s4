@@ -1,48 +1,61 @@
-# TTRP Data Science & ML starter
+# Which customers will order again next month?
 
-This repo is your workspace for one backlog family. Every backlog in the family continues here, on its own branch.
-Keep the repo **public**: TTRP reviews the exact commit you hand in.
+A wholesale shop wants to know which past customers will order again next month, so the sales team can call the right people.
 
-## What is inside
+<!-- ttrp-story 8c0ab6b96a8a -->
 
-| Path | What it is |
-| --- | --- |
-| `src/load.py` | A working example: reads the orders, checks the keys, stops with the file and row on bad input. An example, not a solution. |
-| `tests/test_load.py` | Example tests with small hand-made files. Write yours the same way. |
-| `Makefile` | `make setup`, `make doctor`, `make data`, `make test`. Add your own targets. |
-| `.ttrp/`, `.github/workflows/ttrp.yml` | The TTRP check. On every push it runs `make data` (and `describe`, `split`, `baseline`, `train` once you add them), then your tests. Do not change these. |
-| `reports/` | Reports you hand in (validation report, data dictionary, metrics). Commit them. `data/processed/` is not committed. |
-| `docs/reflections/` | One reflection per backlog. |
+## My story
 
-**Your data.** Every resident gets their own shop data. Copy `ttrp.example.json` to `ttrp.json`, put in the data seed shown on your TTRP board, commit it, and run `make raw`. Do not edit `data/raw/`: the TTRP check makes it again from your seed on every push. Your numbers will differ from a friend's, so copied outputs will not match.
+### Build the repeat-purchase dataset from the order export
 
-## Set up on your laptop (Windows first)
+The shop's sales team calls past customers every month, but they choose whom to call from memory. I took the raw order export, kept each order's latest status, and built one clean row per customer and month. Every later step works from this one table.
 
-1. Install **Python 3.12** from python.org. Tick **"Add python.exe to PATH"** during install.
-2. Install **Git** from git-scm.com. It includes **Git Bash**: use it for every command below.
-3. Install **make** in Git Bash: `winget install ezwinports.make` (macOS and Linux already have it).
-4. Clone your repo and open it:
-   ```bash
-   git clone https://github.com/<your-account>/<your-repo>.git
-   cd <your-repo>
-   ```
-5. Run `make setup`, then `make doctor`. Fix every line marked **FIX**, then run `make doctor` again.
-6. Run `make data`, then `make test`. Both should finish without errors.
+### Split by time and set a baseline
 
-**Laptop setup not working today?** Open the repo on GitHub → **Code** → **Codespaces** → **Create codespace**. Everything is installed for you. Fix your laptop later; the free Codespaces hours are limited.
+I split the months in time order: older months to learn from, one month to choose with, and the last month sealed for one final test. I set a baseline that gives every customer the same chance. Any model now has to beat it.
 
-## How you work on each backlog
+### Beat the baseline with logistic regression
 
-1. Start a branch for the backlog (the board shows its name).
-2. Build and test on your laptop: `make test` often.
-3. Push. GitHub Actions runs the **TTRP check** on a clean machine. Wait for the **green tick** on your commit.
-4. Hand in that commit on the board. TTRP checks the green run and the locked files first (free), then reviews your work against each point of the backlog.
+I trained a logistic regression, which shows how each feature pushes the chance up or down. I compared it with the baseline on the validation month and wrote down which one to keep and why.
 
-The check prints `TTRP-PIPELINE ran=data failed=-` and a line like `TTRP-TESTS passed=12 failed=0`. A hand-in needs at least one passing test and no failing test.
+### Score next month's customers with a batch job
 
-**Deploy check.** When your Makefile has `score` (and later `serve`), the TTRP check also runs `make score`. It then starts `make serve` and asks your service for 5 customers. It prints the result on a line that starts with `TTRP-DEPLOY`. It never makes the check red by itself; TTRP reads it when you hand in.
+I saved the chosen model and wrote a batch job that scores every customer for the coming month. It runs with one command and gives the same file every time. This was my first deployment step: the model now does real work outside a notebook.
 
-## Rules
-- Use only the made-up data in `data/raw/`.
-- Never commit passwords, keys or tokens.
-- AI tools are allowed. Use the card's **Copy AI context** button, ask for hints first, and make sure you can explain every line you hand in.
+### Add features and try gradient boosting
+
+I added new features from the order history and tried gradient boosting. I built the features in one pipeline that is used both for training and for scoring, so the two can never drift apart. I kept the new model only because it did better on the validation month.
+
+### Serve the scores over HTTP
+
+I put the model behind a small web service. It has a health check, answers score requests in JSON, and rejects bad requests with a clear message. Its answers match the batch file exactly.
+
+### Test once and write the model card
+
+At the end, I froze the chosen model and scored it once on the sealed last month. I wrote a model card: what it is for, what data it uses, how well it did, where it can go wrong, and how to run the service.
+
+## What I built
+
+| Backlog | Branch | Commit |
+| --- | --- | --- |
+| Build the repeat-purchase dataset from the order export | `main` | [c65977c](https://github.com/sidharthsamanta/ttrp-e2e-s4/commit/c65977ce039ba9d847a78bdf4e2fd08d4c89af25) |
+| Split by time and set a baseline | `e2e-time-split` | [a40cc6c](https://github.com/sidharthsamanta/ttrp-e2e-s4/commit/a40cc6cd640f9f658d5ea2151f953e5bb381c525) |
+| Beat the baseline with logistic regression | `e2e-model-logreg` | [13d3cf6](https://github.com/sidharthsamanta/ttrp-e2e-s4/commit/13d3cf6c934f5e62ff25a1d603d04b3b281dba95) |
+| Score next month's customers with a batch job | `e2e-batch-reviewed` | [ede77fc](https://github.com/sidharthsamanta/ttrp-e2e-s4/commit/ede77fc0e96437a607c34bfcae185f5f45a1dc52) |
+| Add features and try gradient boosting | `e2e-boosting` | [fae096a](https://github.com/sidharthsamanta/ttrp-e2e-s4/commit/fae096a56be36c01e584233d9ecd08742f4a85ca) |
+| Serve the scores over HTTP | `s4-http-service` | [4a7eaaa](https://github.com/sidharthsamanta/ttrp-e2e-s4/commit/4a7eaaad4096527fd71c5561b1c904c0cf0fc5b8) |
+
+## How to run
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python .ttrp/make_data.py
+make data split baseline train score test
+make serve                       # then open http://127.0.0.1:8000/health
+```
+
+---
+Made during a TTRP Tech Residency. My data came from my own seed (9), so my numbers are my own.
+

@@ -32,6 +32,7 @@ MODEL ?= logreg
 .PHONY: train
 train:
 	$(PY) -m src.train $(MODEL)
+	$(PY) -m src.boost
 
 .PHONY: score
 score:

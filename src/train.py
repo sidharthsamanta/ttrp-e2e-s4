@@ -13,13 +13,20 @@ import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
-from sklearn.pipeline import make_pipeline
+from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 
-from src.model_inputs import FEATURES, NUMERIC, TARGET, feature_explanation, predict
+from src.model_inputs import FEATURES, NUMERIC, TARGET, feature_explanation
 from src.boost_features import extra
 from src.constant import ConstantProbability
+
+
+def predict_with_training_pipeline(pipeline, rows):
+    """The sole inference path. Training passes its fitted object and scoring loads that object."""
+    if not isinstance(pipeline, Pipeline):
+        raise ValueError("Expected a fitted training pipeline with preprocessing.")
+    return pipeline.predict_proba(rows[FEATURES])[:, 1]
 
 
 def metrics(y, p):
@@ -36,7 +43,7 @@ def fit(train, validation, kind, settings):
              else DecisionTreeClassifier(**settings))
     pipeline = make_pipeline(transform, model)
     pipeline.fit(train[FEATURES], train[TARGET])
-    probability = predict(pipeline, validation)
+    probability = predict_with_training_pipeline(pipeline, validation)
     return pipeline, metrics(validation[TARGET], probability), probability
 
 
@@ -105,8 +112,8 @@ def try_boosting():
     boost = make_pipeline(FunctionTransformer(extra), transform, HistGradientBoostingClassifier(random_state=7))
     boost.fit(train[FEATURES], train[TARGET])
     target = validation[TARGET]
-    prior = metrics(target, predict(original, validation))
-    candidate = metrics(target, predict(boost, validation))
+    prior = metrics(target, predict_with_training_pipeline(original, validation))
+    candidate = metrics(target, predict_with_training_pipeline(boost, validation))
     use_boost = candidate["brier"] < prior["brier"]
     if use_boost:
         joblib.dump(boost, model_path)  # Persist preprocessing and estimator together.

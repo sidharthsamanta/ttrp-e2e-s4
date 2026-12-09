@@ -11,7 +11,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder
 
 from src.boost_features import extra
-from src.model_inputs import FEATURES, NUMERIC, TARGET, predict
+from src.model_inputs import FEATURES, NUMERIC, TARGET, feature_explanation, predict
 from src.train import metrics
 
 train = pd.read_parquet("data/splits/train.parquet")
@@ -38,13 +38,10 @@ record.write_text(json.dumps(metadata, indent=2) + "\n")
 importance = permutation_importance(boost, validation[FEATURES], target,
                                     scoring="neg_brier_score", random_state=7, n_repeats=4)
 ranked = sorted(zip(FEATURES, importance.importances_mean), key=lambda item: -item[1])[:5]
-explanations = {"orders_1m":"recent orders","orders_3m":"quarterly orders","orders_6m":"half-year orders",
-                "units_3m":"recent volume","value_3m":"recent spending","avg_order_value_3m":"typical order value",
-                "active_months_6m":"repeat frequency","days_since_last_order":"recency",
-                "distinct_products_3m":"product variety","month_of_year":"seasonality"}
+
 chosen = "boosting" if use_boost else "the previous model"
 report = (f"# Validation comparison\n\nPrevious model: {prior}. Boosting: {candidate}. "
           f"We use {chosen} based on the lower validation Brier score.\n\n"
           "## Validation permutation importance\n")
-report += "\n".join(f"- {f}: {value:.6f}, representing {explanations[f]}." for f,value in ranked)
+report += "\n".join(f"- {f}: {value:.6f}, representing {feature_explanation(f)}." for f,value in ranked)
 Path("reports/boost.md").write_text(report + "\n")
